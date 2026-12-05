@@ -99,6 +99,17 @@ export function setupTranscodeRoutes(app, dependencies = {}) {
     //   OTA broadcasts often carry AC-3 5.1 which would otherwise be re-encoded as
     //   6-channel AAC — a format rejected by some browser MSE implementations.
     // -b:a 128k provides a consistent, broadly-supported audio bitrate.
+    const mp4 = req.query?.container === 'mp4';
+    const output = mp4
+      ? [
+          '-force_key_frames',
+          'expr:gte(t,n_forced*2)',
+          '-movflags',
+          'frag_keyframe+empty_moov+default_base_moof',
+          '-f',
+          'mp4',
+        ]
+      : ['-f', 'mpegts'];
     const ffmpegArgs = [
       '-loglevel',
       'error',
@@ -120,8 +131,7 @@ export function setupTranscodeRoutes(app, dependencies = {}) {
       '2',
       '-b:a',
       '128k',
-      '-f',
-      'mpegts',
+      ...output,
       'pipe:1',
     ];
 
@@ -145,7 +155,7 @@ export function setupTranscodeRoutes(app, dependencies = {}) {
     }
     activeWorkers.add(ffmpegProcess);
 
-    res.setHeader('Content-Type', 'video/MP2T');
+    res.setHeader('Content-Type', mp4 ? 'video/mp4' : 'video/MP2T');
     res.setHeader('Cache-Control', 'no-cache, no-store');
 
     // Track whether any stdout data has been written to the response.  We cannot

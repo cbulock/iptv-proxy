@@ -192,6 +192,22 @@ describe('Transcode Route Integration', () => {
     expect(Buffer.from(response.data).toString()).to.equal('FAKEDATA');
   });
 
+  it('offers fragmented MP4 for a Chromecast stream', async () => {
+    const argsFile = path.join(tmpBinDir, 'cast-args.json');
+    const stub = await makeFFmpegStub(tmpBinDir, { stdoutData: 'CASTDATA', argsFile });
+    setFfmpegStub(stub, originalNodeOptions);
+    const response = await axios.get(`${baseUrl}/transcode/Antenna/OTA%20Channel?container=mp4`);
+    expect(response.headers['content-type']).to.equal('video/mp4');
+    const args = JSON.parse(await fs.readFile(argsFile, 'utf8'));
+    expect(args.slice(-5)).to.deep.equal([
+      '-movflags',
+      'frag_keyframe+empty_moov+default_base_moof',
+      '-f',
+      'mp4',
+      'pipe:1',
+    ]);
+  });
+
   it('records a trusted viewer while transcoded playback is active', async () => {
     const previousSecret = process.env.IPTV_USAGE_IDENTITY_SECRET;
     process.env.IPTV_USAGE_IDENTITY_SECRET = 'test-identity-secret';
