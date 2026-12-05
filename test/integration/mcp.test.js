@@ -669,6 +669,9 @@ describe('MCP Route Integration', () => {
   // ── get_guide (EPG not loaded) ─────────────────────────────────────────────
 
   it('get_guide returns an error message when EPG is not loaded', async () => {
+    // Earlier tool calls can refresh the guide through the registered EPG routes.
+    const { _resetMergedEPGForTesting } = await import('../../server/epg.js');
+    _resetMergedEPGForTesting();
     const { msg } = await mcpPost(baseUrl, 'tools/call', {
       name: 'get_guide',
       arguments: { tvg_id: 'cnn.us' },

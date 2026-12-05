@@ -5,6 +5,7 @@ import { get, getDatabase, initDatabase, transaction } from './database.js';
 import { getConfigPath } from './paths.js';
 
 let seededConfigPath = null;
+let seededFileVersion = null;
 
 function ensureDatabaseReady() {
   return initDatabase();
@@ -19,13 +20,16 @@ function getLatestMappingTimestamp() {
   return row?.updated_at ? Date.parse(row.updated_at) : 0;
 }
 
-function shouldReseedFromConfig(configPath) {
+function channelMapFileVersion(configPath) {
   try {
-    const stat = fs.statSync(configPath);
-    return stat.mtimeMs > getLatestMappingTimestamp();
+    const stat = fs.statSync(configPath, { bigint: true });
+    return {
+      key: `${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`,
+      mtimeMs: Number(stat.mtimeNs) / 1e6,
+    };
   } catch (err) {
     if (err.code === 'ENOENT') {
-      return false;
+      return null;
     }
     throw err;
   }
@@ -60,7 +64,7 @@ function writeChannelMapFile(channelMap) {
   fs.writeFileSync(getChannelMapConfigPath(), yaml.stringify(channelMap || {}), 'utf8');
 }
 
-function replaceChannelMapInternal(channelMap, { writeConfig = true } = {}) {
+function replaceChannelMapInternal(channelMap, { writeConfig = true, fileVersion } = {}) {
   ensureDatabaseReady();
 
   const timestamp = new Date().toISOString();
@@ -98,6 +102,7 @@ function replaceChannelMapInternal(channelMap, { writeConfig = true } = {}) {
   if (writeConfig) {
     writeChannelMapFile(channelMap || {});
   }
+  seededFileVersion = writeConfig ? channelMapFileVersion(seededConfigPath) : fileVersion;
 }
 
 export function ensureChannelMapSeeded() {
@@ -105,19 +110,18 @@ export function ensureChannelMapSeeded() {
 
   const configPath = getChannelMapConfigPath();
   const row = get('SELECT COUNT(*) AS count FROM channel_mappings');
+  const fileVersion = channelMapFileVersion(configPath);
 
   if (seededConfigPath === null) {
     seededConfigPath = configPath;
-    if (row.count > 0) {
+    if (row.count > 0 && (!fileVersion || fileVersion.mtimeMs <= getLatestMappingTimestamp())) {
+      seededFileVersion = fileVersion;
       return false;
     }
-  } else if (seededConfigPath !== configPath) {
-    replaceChannelMapInternal(loadConfig('channelMap') || {}, { writeConfig: false });
-    return true;
   }
 
-  if (shouldReseedFromConfig(configPath)) {
-    replaceChannelMapInternal(loadConfig('channelMap') || {}, { writeConfig: false });
+  if (seededConfigPath !== configPath || (fileVersion && fileVersion.key !== seededFileVersion?.key)) {
+    replaceChannelMapInternal(loadConfig('channelMap') || {}, { writeConfig: false, fileVersion });
     return true;
   }
 
@@ -130,7 +134,7 @@ export function ensureChannelMapSeeded() {
     return false;
   }
 
-  replaceChannelMapInternal(channelMap, { writeConfig: false });
+  replaceChannelMapInternal(channelMap, { writeConfig: false, fileVersion });
   return true;
 }
 

@@ -827,9 +827,12 @@ describe('GET /channels?mapped_only=true with HDHomeRun channels', () => {
   });
 
   it('includes an HDHomeRun channel when it is explicitly added to the channel map', async () => {
+    await axios.get(`${baseUrl}/channels?mapped_only=true`);
+    const mapPath = path.join(tmpDir, 'channel-map.yaml');
+    const before = await fs.stat(mapPath);
     // Write a new channel map that also includes the HDHomeRun channel
     await fs.writeFile(
-      path.join(tmpDir, 'channel-map.yaml'),
+      mapPath,
       [
         '"Mapped M3U Channel":',
         '  number: "5"',
@@ -841,6 +844,8 @@ describe('GET /channels?mapped_only=true with HDHomeRun channels', () => {
       'utf8'
     );
 
+    // An edit can retain the old modification time on a coarse filesystem.
+    await fs.utimes(mapPath, before.atime, before.mtime);
     // Bust the channel-map cache so the new map is picked up
     const { invalidateChannelMapCache } = await import('../../server/channels.js');
     invalidateChannelMapCache();
