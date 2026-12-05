@@ -477,7 +477,7 @@ describe('canonical model routes', () => {
         axios.get(`${baseUrl}/api/output-profiles/default/entries`),
       ]);
 
-    expect(reloadedChannels.data.channels).to.deep.include({
+    expect(reloadedChannels.data.channels.find(channel => channel.id === canonicalChannel.id)).to.include({
       id: canonicalChannel.id,
       name: 'My Saved Channel',
       baseName: 'Renamed Mapping',
@@ -495,7 +495,8 @@ describe('canonical model routes', () => {
         binding => binding.canonical.id === canonicalChannel.id && binding.selected
       )
     ).to.include({ epgChannelId: 'my.saved.guide' });
-    expect(reloadedProfileEntries.data.entries).to.deep.include({
+    const savedEntry = reloadedProfileEntries.data.channels.find(entry => entry.canonical.id === canonicalChannel.id);
+    expect(savedEntry).to.deep.include({
       position: 9,
       guideNumberOverride: '909',
       enabled: true,

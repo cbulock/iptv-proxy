@@ -285,17 +285,16 @@ export function rebuildCanonicalChannels() {
 
     for (const { sourceChannel, hydrated, resolution } of group.channels) {
       const existingBinding = existingBindingsByKey.get(`${canonicalId}|${sourceChannel.id}`);
+      const manual = existingBinding?.binding_type === 'manual';
       bindingRows.push({
         id: existingBinding?.id || crypto.randomUUID(),
         source_channel_id: sourceChannel.id,
         canonical_channel_id: canonicalId,
-        binding_type:
-          existingBinding?.binding_type || (resolution.matched ? 'mapping' : 'source'),
+        binding_type: manual ? 'manual' : resolution.matched ? 'mapping' : 'source',
         priority: existingBinding?.priority || 0,
         is_preferred_stream: existingBinding?.is_preferred_stream || 0,
         confidence: existingBinding?.confidence ?? 1,
-        resolution_state:
-          existingBinding?.resolution_state || (resolution.matched ? 'resolved' : 'discovered'),
+        resolution_state: manual ? existingBinding.resolution_state : resolution.matched ? 'resolved' : 'discovered',
       });
 
       const defaultGuideBindingId = pickGuideBindingId(canonicalChannel, hydrated);

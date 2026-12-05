@@ -45,6 +45,7 @@ export default [
   },
   {
     ignores: [
+      'review/**',
       'node_modules/',
       'public/',
       'data/',
