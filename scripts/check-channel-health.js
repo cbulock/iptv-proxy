@@ -5,9 +5,6 @@ import pLimit from 'p-limit';
 import { getDataPath } from '../libs/paths.js';
 import { loadChannelSnapshot } from '../libs/channel-snapshot-service.js';
 
-const STATUS_FILE = getDataPath('lineup_status.json');
-const LAST_LOG_FILE = getDataPath('lineup_health_last.json');
-
 let config;
 let baseUrl = 'http://localhost:3000';
 async function loadBaseUrl() {
@@ -275,9 +272,9 @@ export async function runHealthCheck() {
     },
   };
   await fs.writeFile(
-    STATUS_FILE,
+    getDataPath('lineup_status.json'),
     JSON.stringify({ summary: statusMap, details: detailed }, null, 2)
   );
-  await fs.writeFile(LAST_LOG_FILE, JSON.stringify({ meta, details: detailed }, null, 2));
+  await fs.writeFile(getDataPath('lineup_health_last.json'), JSON.stringify({ meta, details: detailed }, null, 2));
   return statusMap;
 }

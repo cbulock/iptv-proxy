@@ -2,52 +2,34 @@ import { describe, it, before, after, afterEach } from 'mocha';
 import { expect } from 'chai';
 import nock from 'nock';
 import fs from 'fs/promises';
+import os from 'os';
 import path from 'path';
-import { getDataPath } from '../../libs/paths.js';
-import { loadChannelSnapshot, replaceChannelSnapshot } from '../../libs/channel-snapshot-service.js';
+import { closeDatabase, initDatabase } from '../../libs/database.js';
+import { replaceChannelSnapshot } from '../../libs/channel-snapshot-service.js';
 import { runHealthCheck } from '../../scripts/check-channel-health.js';
 
-const STATUS_FILE = getDataPath('lineup_status.json');
-const LAST_LOG_FILE = getDataPath('lineup_health_last.json');
-
 describe('check-channel-health', () => {
-  // Track original content (or absence) of every file the health check touches,
-  // so we can restore them exactly — avoiding data loss if tests run against a
-  // real data directory.
-  const trackedFiles = [STATUS_FILE, LAST_LOG_FILE];
-  const originalContents = new Map(); // path → string | null (null = did not exist)
-  let originalChannels = [];
+  let previousDataPath;
+  let dataDir;
 
-  before(async () => {
-    await fs.mkdir(path.dirname(STATUS_FILE), { recursive: true });
-    originalChannels = loadChannelSnapshot();
-    for (const f of trackedFiles) {
-      try {
-        originalContents.set(f, await fs.readFile(f, 'utf8'));
-      } catch (err) {
-        if (err.code !== 'ENOENT') throw err;
-        originalContents.set(f, null);
-      }
-    }
+  before(async function () {
+    // The fresh SQLite fixture runs every migration before the probes begin.
+    this.timeout(30000);
+    previousDataPath = process.env.DATA_PATH;
+    dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'iptv-channel-health-'));
+    process.env.DATA_PATH = dataDir;
+    initDatabase();
   });
 
   after(async () => {
     nock.cleanAll();
     nock.enableNetConnect();
 
-    for (const f of trackedFiles) {
-      const original = originalContents.get(f);
-      if (original !== null) {
-        await fs.writeFile(f, original, 'utf8');
-      } else {
-        try {
-          await fs.unlink(f);
-        } catch (_) {
-          /* ignore */
-        }
-      }
-    }
-    replaceChannelSnapshot(originalChannels);
+    if (!dataDir) return;
+    closeDatabase();
+    if (previousDataPath === undefined) delete process.env.DATA_PATH;
+    else process.env.DATA_PATH = previousDataPath;
+    await fs.rm(dataDir, { recursive: true, force: true });
   });
 
   afterEach(() => {
