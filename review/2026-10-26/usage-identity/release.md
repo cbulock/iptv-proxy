@@ -51,3 +51,17 @@ does not require restoring databases. If rolling back the portal/gateway,
 restore their previous `.env` and six changed source files first, then retag
 the prior images as `:latest` and recreate both services with
 `compose.production.yaml` from `/opt/media-user-center`.
+
+## Archived dependency manifests
+
+The extracted review sources are a dated release record, not the active build.
+Their six npm manifests/lockfiles are retained byte-for-byte as
+`package.snapshot.json` and `package-lock.snapshot.json` in the same directories.
+This prevents GitHub's dependency graph from treating the October snapshot as
+an active npm project and opening duplicate security-update PRs. The root and
+`admin/` manifests remain the active dependency-maintenance targets.
+
+To reproduce the checked-in review snapshot in a separate working copy, copy
+both `.snapshot.json` files back to `package.json` and `package-lock.json` in
+each relevant source directory before running npm. Do not do this in the main
+repository worktree. The original release tarballs remain unchanged.
